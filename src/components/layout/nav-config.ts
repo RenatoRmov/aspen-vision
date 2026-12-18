@@ -10,6 +10,7 @@ import {
   UserCog,
   Wallet,
   ChartNoAxesCombined,
+  ShoppingCart,
   type LucideIcon,
 } from "lucide-react";
 
@@ -48,6 +49,7 @@ export const NAV_ITEMS: NavItem[] = [
     icon: ChartNoAxesCombined,
     roles: ["ADMIN", "PREPARADOR", "CONTADORA"],
   },
+  { href: "/compras", label: "Compras y Proveedores", icon: ShoppingCart, roles: ["ADMIN"] },
   { href: "/usuarios", label: "Usuarios", icon: UserCog, roles: ["ADMIN"] },
 ];
 

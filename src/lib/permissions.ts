@@ -20,6 +20,7 @@ const CAPABILITIES = {
   "users:manage": ["ADMIN"],
   "reports:view": ["ADMIN", "PREPARADOR"],
   "collections:manage": ["ADMIN", "PREPARADOR", "CONTADORA"],
+  "purchasing:manage": ["ADMIN"], // Compras y Proveedores: suppliers, purchase orders, payables, costs & profitability
   "customers:manage": ["ADMIN", "VENDEDOR", "PREPARADOR"], // view + create/edit clients, log seguimiento
   "customers:view-all": ["ADMIN", "PREPARADOR"], // vendedor only sees/acts on clients assigned to them
 } as const satisfies Record<string, readonly Role[]>;

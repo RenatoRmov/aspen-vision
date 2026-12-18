@@ -118,6 +118,7 @@ model Product {
   saleItems       SaleItem[]
   ambassadorItems AmbassadorDeliveryItem[]
   warranties      Warranty[]
+  purchaseItems   PurchaseOrderItem[]
 
   @@index([categoryId])
   @@index([brand])
@@ -418,4 +419,105 @@ model Notification {
 
   @@index([userId, read])
   @@index([targetRole, read])
+}
+
+// ---- Compras y Proveedores (independent of Ventas/Cobranzas) ----
+// Amounts owed to suppliers are derived from this ledger at read time, never
+// stored: an order's saldo = (net + tax) - Σ SupplierPayment, same idea as
+// Cobranzas. Unit cost per product (for Rentabilidad) is derived from items.
+
+model Supplier {
+  id               String   @id @default(cuid())
+  name             String
+  rut              String?
+  contactName      String?
+  email            String?
+  phone            String?
+  paymentTermsDays Int? // default plazo used to prefill an order's vencimiento
+  notes            String?
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  orders   PurchaseOrder[]
+  expenses Expense[]
+}
+
+model PurchaseOrder {
+  id          String   @id @default(cuid())
+  code        String   @unique // OC-000001
+  supplierId  String
+  supplier    Supplier @relation(fields: [supplierId], references: [id])
+  reference   String? // supplier's own invoice / order number
+  date        DateTime // pure calendar date (UTC midnight)
+  dueDate     DateTime? // vencimiento del pago
+  taxAmount   Int      @default(0) // IVA total of the order; item costs are net
+  notes       String?
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  items    PurchaseOrderItem[]
+  payments SupplierPayment[]
+
+  @@index([supplierId])
+  @@index([date])
+}
+
+model PurchaseOrderItem {
+  id          String        @id @default(cuid())
+  orderId     String
+  order       PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  position    Int           @default(0)
+  // Linked catalog product when the model/barcode matched; null = unmatched,
+  // so it counts as a purchase but can't feed a product's unit cost yet.
+  productId   String?
+  product     Product?      @relation(fields: [productId], references: [id], onDelete: SetNull)
+  model       String
+  description String?
+  barcode     String?
+  quantity    Int
+  unitCost    Int // CLP, net of IVA
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+// Other accounts payable that aren't merchandise: advertising, freight, rent…
+model Expense {
+  id          String    @id @default(cuid())
+  category    String // see EXPENSE_CATEGORIES in src/lib/purchasing.ts
+  description String
+  supplierId  String?
+  supplier    Supplier? @relation(fields: [supplierId], references: [id])
+  date        DateTime
+  dueDate     DateTime?
+  amount      Int // total owed, CLP
+  notes       String?
+  createdById String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  payments SupplierPayment[]
+
+  @@index([date])
+  @@index([supplierId])
+}
+
+// A payment we made — against exactly one of an order or an expense.
+model SupplierPayment {
+  id              String         @id @default(cuid())
+  purchaseOrderId String?
+  purchaseOrder   PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  expenseId       String?
+  expense         Expense?       @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  date            DateTime
+  amount          Int
+  method          String
+  note            String?
+  createdById     String
+  createdAt       DateTime       @default(now())
+
+  @@index([purchaseOrderId])
+  @@index([expenseId])
 }
